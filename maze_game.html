@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>تجربة المتاهة — ثورندايك</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{background:#0d1117;color:#e6edf3;font-family:'Courier New',monospace;
+       min-height:100vh;display:flex;flex-direction:column;align-items:center;
+       padding:14px 10px 6px;overscroll-behavior:none;}
+  h1{font-size:21px;font-weight:300;letter-spacing:-.5px;}
+  .lbl{font-size:9px;letter-spacing:3px;color:#7d8590;text-transform:uppercase;margin-bottom:8px;}
+  .card{background:#161b22;border:1px solid #21262d;border-radius:10px;padding:14px 16px;}
+  .btn{background:#238636;border:none;border-radius:8px;color:#fff;
+       padding:12px 28px;font-size:14px;cursor:pointer;font-family:'Courier New',monospace;
+       letter-spacing:.5px;width:100%;margin-top:4px;touch-action:manipulation;}
+  .btn-ghost{background:transparent;border:1px solid #30363d;color:#7d8590;}
+  .screen{width:100%;max-width:500px;display:flex;flex-direction:column;gap:14px;flex:1;}
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th{color:#7d8590;font-weight:400;padding:4px 8px;border-bottom:1px solid #21262d;text-align:center;}
+  td{text-align:center;padding:6px 8px;border-bottom:1px solid #161b22;}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .stat-card{background:#161b22;border:1px solid #21262d;border-radius:10px;
+             padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .stat-val{font-size:22px;font-weight:700;}
+  .stat-lbl{font-size:11px;text-align:center;}
+  .stat-desc{font-size:10px;color:#7d8590;}
+  #statsBar{display:flex;justify-content:space-between;align-items:center;
+            width:100%;padding:8px 12px;background:#161b22;border:1px solid #21262d;
+            border-radius:8px;font-size:13px;user-select:none;}
+  #mazeWrap{position:relative;border:2px solid #21262d;border-radius:6px;
+            transition:border-color .1s,box-shadow .1s;}
+  #mazeWrap.flash{border-color:#f85149;box-shadow:0 0 24px rgba(248,81,73,.35);}
+  canvas{display:block;}
+  .overlay{position:absolute;inset:0;background:rgba(13,17,23,.93);border-radius:4px;
+           display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+  .overlay-nums{display:flex;gap:28px;}
+  .overlay-num{text-align:center;}
+  .overlay-big{font-size:26px;font-weight:700;}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:8px;}
+  .pad-btn{background:#1c2128;border:2px solid #30363d;border-radius:10px;
+           display:flex;align-items:center;justify-content:center;
+           font-size:24px;color:#c9d1d9;cursor:pointer;touch-action:manipulation;
+           aspect-ratio:1;user-select:none;}
+  .pad-btn:active{background:#30363d;}
+  .pad-empty{background:transparent;border:none;}
+  #chartCanvas{width:100%;border-radius:6px;}
+  .credit{margin-top:auto;padding-top:12px;border-top:1px solid #21262d;
+          width:100%;text-align:center;color:#484f58;font-size:10px;letter-spacing:1px;line-height:2;}
+  .credit strong{color:#8b949e;}
+  .laws-item{padding:8px 0;border-bottom:1px solid #21262d;}
+  .laws-item:last-child{border-bottom:none;}
+  .toggle-btn{background:none;border:1px solid #30363d;border-radius:6px;
+              color:#7d8590;font-size:11px;cursor:pointer;padding:3px 8px;
+              font-family:'Courier New',monospace;}
+  #tableCollapse{display:none;}
+  .row-cur{background:rgba(88,166,255,.07);}
+  .row-dim{opacity:.25;}
+  #hidden{display:none!important;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════ INTRO ═══════════════════════ -->
+<div id="sIntro" class="screen">
+  <div style="text-align:center;margin-top:8px;">
+    <p class="lbl">Thorndike Maze · نظرية المحاولة والخطأ</p>
+    <h1>تجربة المتاهة التفاعلية</h1>
+    <p style="color:#7d8590;font-size:13px;line-height:1.9;margin-top:8px;">
+      ستحل نفس المتاهة <strong style="color:#e6edf3;">10 مرات</strong> متتالية.<br/>
+      يُسجَّل الزمن وعدد الفروع الغلط في كل محاولة.<br/>
+      في النهاية يُرسم <strong style="color:#e6edf3;">منحنى تعلّمك</strong> تلقائياً.
+    </p>
+  </div>
+  <div class="card">
+    <p class="lbl">قواعد التجربة</p>
+    <div style="font-size:13px;">
+      <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #21262d;">
+        <span style="color:#e6edf3;">الحركة</span>
+        <span style="color:#7d8590;font-size:12px;">الأسهم أو WASD أو الأزرار</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #21262d;">
+        <span style="color:#e6edf3;">خطأ ✗</span>
+        <span style="color:#7d8590;font-size:12px;">دخلت فرع ثم رجعت منه</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #21262d;">
+        <span style="color:#e6edf3;">جدار</span>
+        <span style="color:#7d8590;font-size:12px;">لا تتحرك — لا يُحسب خطأ</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #21262d;">
+        <span style="color:#e6edf3;">● أخضر</span>
+        <span style="color:#7d8590;font-size:12px;">نقطة البداية</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:7px 0;">
+        <span style="color:#e6edf3;">● أحمر</span>
+        <span style="color:#7d8590;font-size:12px;">الهدف — الركن المقابل</span>
+      </div>
+    </div>
+  </div>
+  <button class="btn" onclick="startAttempt()">ابدأ المحاولة الأولى ←</button>
+  <div class="credit">
+    <span style="color:#7d8590;">تصميم وتنفيذ:</span>
+    <strong> زياد الفقي</strong>
+    &nbsp;·&nbsp; تجربة المتاهة التفاعلية
+    &nbsp;·&nbsp; نظرية المحاولة والخطأ — ثورندايك
+  </div>
+</div>
+
+<!-- ═══════════════════════ PLAYING ═══════════════════════ -->
+<div id="sPlay" class="hidden" style="display:none;flex-direction:column;align-items:center;width:100%;gap:8px;">
+  <div id="statsBar">
+    <span style="color:#7d8590;">المحاولة <strong id="numLbl" style="color:#e6edf3;">1/10</strong></span>
+    <span style="color:#58a6ff;">⏱ <strong id="timeLbl">0.0</strong>s</span>
+    <span style="color:#f85149;">✗ <strong id="errLbl">0</strong></span>
+    <button class="toggle-btn" id="toggleBtn" onclick="toggleTable()">▼ سجل</button>
+  </div>
+  <div id="tableCollapse" class="card" style="width:100%;padding:10px 12px;">
+    <table id="liveTable">
+      <thead><tr><th>#</th><th>الزمن (ث)</th><th>فروع غلط</th></tr></thead>
+      <tbody id="liveTbody"></tbody>
+    </table>
+  </div>
+  <div id="mazeWrap">
+    <canvas id="mazeCanvas"></canvas>
+    <div id="overlayDiv" class="overlay" style="display:none;">
+      <div style="font-size:40px;">✓</div>
+      <div id="overlayTitle" style="font-size:17px;font-weight:300;"></div>
+      <div class="overlay-nums">
+        <div class="overlay-num">
+          <div id="overlayTime" class="overlay-big" style="color:#58a6ff;"></div>
+          <div style="font-size:11px;color:#7d8590;">الزمن</div>
+        </div>
+        <div class="overlay-num">
+          <div id="overlayErr" class="overlay-big" style="color:#f85149;"></div>
+          <div style="font-size:11px;color:#7d8590;">فروع غلط</div>
+        </div>
+      </div>
+      <div id="overlayDiff" style="font-size:13px;"></div>
+      <button class="btn" id="nextBtn" style="width:auto;padding:12px 28px;" onclick="nextAttempt()"></button>
+    </div>
+  </div>
+  <div class="pad" id="arrowPad">
+    <div class="pad-empty"></div>
+    <div class="pad-btn" ontouchstart="padPress(event,'ArrowUp')" onclick="move('ArrowUp')">↑</div>
+    <div class="pad-empty"></div>
+    <div class="pad-btn" ontouchstart="padPress(event,'ArrowLeft')" onclick="move('ArrowLeft')">←</div>
+    <div class="pad-empty"></div>
+    <div class="pad-btn" ontouchstart="padPress(event,'ArrowRight')" onclick="move('ArrowRight')">→</div>
+    <div class="pad-empty"></div>
+    <div class="pad-btn" ontouchstart="padPress(event,'ArrowDown')" onclick="move('ArrowDown')">↓</div>
+    <div class="pad-empty"></div>
+  </div>
+  <p style="font-size:10px;color:#3a424e;text-align:center;">الأسهم / WASD / الأزرار — الهدف: الدائرة الحمراء ↘</p>
+  <div class="credit">
+    <span style="color:#7d8590;">تصميم وتنفيذ:</span>
+    <strong> زياد الفقي</strong>
+    &nbsp;·&nbsp; نظرية المحاولة والخطأ — ثورندايك
+  </div>
+</div>
+
+<!-- ═══════════════════════ DONE ═══════════════════════ -->
+<div id="sDone" class="hidden" style="display:none;flex-direction:column;align-items:center;width:100%;max-width:500px;gap:14px;">
+  <div style="text-align:center;margin-top:4px;">
+    <p class="lbl">نتائج التجربة · Learning Curve</p>
+    <h1>منحنى التعلم — ثورندايك</h1>
+  </div>
+  <div class="stat-grid" id="statsGrid"></div>
+  <div class="card" style="width:100%;">
+    <p class="lbl">جدول المحاولات العشر</p>
+    <table>
+      <thead><tr><th>#</th><th>الزمن (ث)</th><th>فروع غلط</th></tr></thead>
+      <tbody id="doneTable"></tbody>
+    </table>
+  </div>
+  <div class="card" style="width:100%;">
+    <p class="lbl">منحنى الزمن والأخطاء</p>
+    <canvas id="chartCanvas" height="220"></canvas>
+  </div>
+  <div class="card" style="width:100%;">
+    <p class="lbl">تفسير النتائج — قوانين ثورندايك</p>
+    <div class="laws-item">
+      <span style="color:#e6edf3;font-weight:bold;font-size:12px;">قانون الأثر — </span>
+      <span style="color:#7d8590;font-size:12px;">المسار الصح يتقوّى بالتكرار ← الأخطاء تنخفض تدريجياً</span>
+    </div>
+    <div class="laws-item">
+      <span style="color:#e6edf3;font-weight:bold;font-size:12px;">قانون التدريب — </span>
+      <span style="color:#7d8590;font-size:12px;">كل محاولة تُرسّخ التعلم ← الزمن ينخفض مع الممارسة</span>
+    </div>
+    <div class="laws-item">
+      <span style="color:#e6edf3;font-weight:bold;font-size:12px;">هضبة التعلم — </span>
+      <span style="color:#7d8590;font-size:12px;">ثبات مؤقت في الأداء طبيعي ← يليه تحسّن جديد</span>
+    </div>
+  </div>
+  <button class="btn btn-ghost" onclick="resetGame()">↺ إعادة التجربة</button>
+  <div class="credit">
+    <span style="color:#7d8590;">تصميم وتنفيذ:</span>
+    <strong> زياد الفقي</strong>
+    &nbsp;·&nbsp; تجربة المتاهة التفاعلية
+    &nbsp;·&nbsp; نظرية المحاولة والخطأ — ثورندايك
+  </div>
+</div>
+
+<script>
+// ═══════════════════ MAZE GENERATION ═══════════════════
+const ROWS=13, COLS=13, MAX=10;
+
+function makeMaze(){
+  let s=0xC0FFEE42;
+  const rng=()=>{s^=s<<13;s^=s>>17;s^=s<<5;return(s>>>0)/0x100000000;};
+  const g=Array.from({length:ROWS},()=>Array.from({length:COLS},()=>({top:true,right:true,bottom:true,left:true})));
+  const seen=Array.from({length:ROWS},()=>Array(COLS).fill(false));
+  const conn=(r,c,nr,nc,w,ow)=>{g[r][c][w]=false;g[nr][nc][ow]=false;};
+  const dirs=[[-1,0,"top","bottom"],[0,1,"right","left"],[1,0,"bottom","top"],[0,-1,"left","right"]];
+  const dfs=(r,c)=>{
+    seen[r][c]=true;
+    const d=[...dirs];
+    for(let i=3;i>0;i--){const j=Math.floor(rng()*(i+1));[d[i],d[j]]=[d[j],d[i]];}
+    for(const[dr,dc,w,ow]of d){const nr=r+dr,nc=c+dc;if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&!seen[nr][nc]){conn(r,c,nr,nc,w,ow);dfs(nr,nc);}}
+  };
+  dfs(0,0);
+  if(g[0][0].right)  conn(0,0,0,1,"right","left");
+  if(g[0][0].bottom) conn(0,0,1,0,"bottom","top");
+  return g;
+}
+const MAZE=makeMaze();
+
+// ═══════════════════ STATE ═══════════════════
+let CS=30, CW, CH;
+let pr=0,pc=0;
+let errs=0, ms=0, attemptNum=1;
+let log=[];
+let path=[{r:0,c:0}], pathSet=new Set(["0,0"]);
+let overlayShown=false;
+let timerID=null, t0=null;
+let showTable=false;
+
+function calcCS(){
+  const maxW=Math.min(window.innerWidth-20,480);
+  CS=Math.floor(maxW/COLS); CW=COLS*CS; CH=ROWS*CS;
+}
+
+// ═══════════════════ SCREEN MANAGEMENT ═══════════════════
+function show(id){
+  ["sIntro","sPlay","sDone"].forEach(s=>{
+    const el=document.getElementById(s);
+    el.style.display=s===id?"flex":"none";
+  });
+}
+
+// ═══════════════════ DRAW ═══════════════════
+function draw(){
+  const cv=document.getElementById("mazeCanvas");
+  cv.width=CW; cv.height=CH;
+  const ctx=cv.getContext("2d");
+  ctx.fillStyle="#0d1117"; ctx.fillRect(0,0,CW,CH);
+  for(const key of pathSet){
+    const[tr,tc]=key.split(",").map(Number);
+    ctx.fillStyle="rgba(88,166,255,0.1)";
+    ctx.fillRect(tc*CS+1,tr*CS+1,CS-2,CS-2);
+  }
+  ctx.fillStyle="rgba(63,185,80,0.18)";  ctx.fillRect(0,0,CS,CS);
+  ctx.fillStyle="rgba(248,81,73,0.22)";  ctx.fillRect((COLS-1)*CS,(ROWS-1)*CS,CS,CS);
+  ctx.strokeStyle="#3a424e"; ctx.lineWidth=1.5; ctx.lineCap="square";
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const x=c*CS,y=r*CS,cell=MAZE[r][c];
+    const ln=(x1,y1,x2,y2)=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
+    if(cell.top)    ln(x,y,x+CS,y);
+    if(cell.right)  ln(x+CS,y,x+CS,y+CS);
+    if(cell.bottom) ln(x,y+CS,x+CS,y+CS);
+    if(cell.left)   ln(x,y,x,y+CS);
+  }
+  // Start
+  ctx.beginPath();ctx.arc(CS/2,CS/2,CS*.18,0,Math.PI*2);
+  ctx.fillStyle="#3fb950";ctx.shadowColor="#3fb950";ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0;
+  // Goal
+  ctx.beginPath();ctx.arc((COLS-1)*CS+CS/2,(ROWS-1)*CS+CS/2,CS*.21,0,Math.PI*2);
+  ctx.fillStyle="#f85149";ctx.shadowColor="#f85149";ctx.shadowBlur=14;ctx.fill();ctx.shadowBlur=0;
+  // Player
+  ctx.beginPath();ctx.arc(pc*CS+CS/2,pr*CS+CS/2,CS*.3,0,Math.PI*2);
+  ctx.fillStyle="#58a6ff";ctx.shadowColor="#58a6ff";ctx.shadowBlur=20;ctx.fill();ctx.shadowBlur=0;
+}
+
+// ═══════════════════ LIVE TABLE ═══════════════════
+function updateLiveTable(){
+  const tb=document.getElementById("liveTbody");
+  let html="";
+  for(let i=0;i<MAX;i++){
+    const entry=log[i];
+    const isCur=!entry&&(i+1)===attemptNum;
+    const better=entry&&i>0&&log[i-1]&&entry.time<log[i-1].time;
+    const cls=isCur?"row-cur":(!entry?"row-dim":"");
+    const timeCell=entry
+      ? `${entry.time}s ${i>0&&log[i-1]?`<span style="font-size:9px;color:${better?"#3fb950":"#f0883e"}">${better?"▼":"▲"}</span>`:""}`
+      : isCur?`<span style="color:#58a6ff">${fmtT(ms)}s…</span>`:"—";
+    const errCell=entry?`<span style="color:#f85149">${entry.errors}</span>`
+      :isCur?`<span style="color:#f85149">${errs}</span>`:"—";
+    html+=`<tr class="${cls}"><td style="color:#7d8590">${i+1}</td><td style="color:${entry?"#58a6ff":"inherit"};font-weight:${entry?700:400}">${timeCell}</td><td>${errCell}</td></tr>`;
+  }
+  tb.innerHTML=html;
+}
+
+// ═══════════════════ MOVE ═══════════════════
+const DIRMAP={ArrowUp:[-1,0,"top"],w:[-1,0,"top"],ArrowDown:[1,0,"bottom"],s:[1,0,"bottom"],ArrowLeft:[0,-1,"left"],a:[0,-1,"left"],ArrowRight:[0,1,"right"],d:[0,1,"right"]};
+
+function move(key){
+  if(overlayShown) return;
+  const m=DIRMAP[key]; if(!m) return;
+  const[dr,dc,wall]=m;
+  if(MAZE[pr][pc][wall]) return;
+  const nr=pr+dr, nc=pc+dc, k2=`${nr},${nc}`;
+  if(pathSet.has(k2)){
+    while(path.length>0){
+      const top=path[path.length-1];
+      if(top.r===nr&&top.c===nc) break;
+      pathSet.delete(`${top.r},${top.c}`); path.pop();
+    }
+    errs++;
+    document.getElementById("errLbl").textContent=errs;
+    const wrap=document.getElementById("mazeWrap");
+    wrap.classList.add("flash");
+    setTimeout(()=>wrap.classList.remove("flash"),200);
+  } else {
+    path.push({r:nr,c:nc}); pathSet.add(k2);
+  }
+  pr=nr; pc=nc;
+  draw();
+  updateLiveTable();
+  if(nr===ROWS-1&&nc===COLS-1) finishAttempt();
+}
+
+function padPress(e,key){e.preventDefault();move(key);}
+
+// ═══════════════════ TIMER ═══════════════════
+const fmtT=ms=>`${Math.floor(ms/1000)}.${Math.floor((ms%1000)/100)}`;
+
+function startTimer(){
+  t0=Date.now();
+  timerID=setInterval(()=>{
+    ms=Date.now()-t0;
+    document.getElementById("timeLbl").textContent=fmtT(ms);
+    updateLiveTable();
+  },100);
+}
+function stopTimer(){ clearInterval(timerID); timerID=null; }
+
+// ═══════════════════ ATTEMPT FLOW ═══════════════════
+function startAttempt(){
+  calcCS();
+  pr=0;pc=0;errs=0;ms=0;
+  path=[{r:0,c:0}]; pathSet=new Set(["0,0"]);
+  overlayShown=false;
+  showTable=false;
+  document.getElementById("tableCollapse").style.display="none";
+  document.getElementById("toggleBtn").textContent="▼ سجل";
+  document.getElementById("numLbl").textContent=`${attemptNum}/${MAX}`;
+  document.getElementById("errLbl").textContent="0";
+  document.getElementById("timeLbl").textContent="0.0";
+  document.getElementById("overlayDiv").style.display="none";
+  // resize pad
+  const padSize=Math.min(Math.floor((CW-8)/3),72);
+  document.querySelectorAll(".pad-btn").forEach(b=>{b.style.height=padSize+"px";b.style.fontSize=Math.round(padSize*.38)+"px";});
+  document.getElementById("arrowPad").style.gridTemplateColumns=`repeat(3,${padSize}px)`;
+  show("sPlay");
+  draw();
+  updateLiveTable();
+  startTimer();
+}
+
+function finishAttempt(){
+  stopTimer();
+  const elapsed=parseFloat(((Date.now()-t0)/1000).toFixed(1));
+  const entry={n:attemptNum,time:elapsed,errors:errs};
+  log.push(entry);
+  overlayShown=true;
+  // show overlay
+  document.getElementById("overlayTitle").textContent=`المحاولة ${entry.n} مكتملة`;
+  document.getElementById("overlayTime").textContent=entry.time+"s";
+  document.getElementById("overlayErr").textContent=entry.errors;
+  if(log.length>1){
+    const prev=log[log.length-2], imp=entry.time<prev.time;
+    document.getElementById("overlayDiff").style.color=imp?"#3fb950":"#f0883e";
+    document.getElementById("overlayDiff").textContent=imp
+      ?`⬇ تحسّن ${(prev.time-entry.time).toFixed(1)}s`
+      :`⬆ زاد ${(entry.time-prev.time).toFixed(1)}s`;
+  } else {
+    document.getElementById("overlayDiff").textContent="";
+  }
+  if(attemptNum>=MAX){
+    document.getElementById("nextBtn").textContent="عرض النتائج ←";
+    document.getElementById("nextBtn").onclick=showDone;
+  } else {
+    document.getElementById("nextBtn").textContent=`المحاولة ${attemptNum+1} ←`;
+    document.getElementById("nextBtn").onclick=nextAttempt;
+  }
+  document.getElementById("overlayDiv").style.display="flex";
+  updateLiveTable();
+}
+
+function nextAttempt(){
+  attemptNum++;
+  startAttempt();
+}
+
+function toggleTable(){
+  showTable=!showTable;
+  document.getElementById("tableCollapse").style.display=showTable?"block":"none";
+  document.getElementById("toggleBtn").textContent=showTable?"▲ إخفاء":"▼ سجل";
+}
+
+// ═══════════════════ DONE SCREEN ═══════════════════
+function showDone(){
+  show("sDone");
+  const first=log[0],last=log[log.length-1];
+  const timeImp=first.time>0?Math.round((first.time-last.time)/first.time*100):0;
+  const errDrop=first.errors-last.errors;
+  const minTime=Math.min(...log.map(a=>a.time));
+  const maxTime=Math.max(...log.map(a=>a.time));
+  const minN=log.findIndex(a=>a.time===minTime)+1;
+  const maxN=log.findIndex(a=>a.time===maxTime)+1;
+
+  // Stats grid
+  const sg=document.getElementById("statsGrid");
+  sg.innerHTML=[
+    {label:"تحسّن الزمن",val:`${timeImp}%`,color:"#58a6ff",desc:"من م١ إلى م١٠"},
+    {label:"انخفاض الأخطاء",val:errDrop>=0?`-${errDrop}`:`+${Math.abs(errDrop)}`,color:"#f85149",desc:"فرق الفروع الغلط"},
+    {label:"أسرع محاولة",val:`${minTime}s`,color:"#3fb950",desc:`المحاولة ${minN}`},
+    {label:"أبطأ محاولة",val:`${maxTime}s`,color:"#d29922",desc:`المحاولة ${maxN}`},
+  ].map(({label,val,color,desc})=>`
+    <div class="stat-card">
+      <div class="stat-val" style="color:${color};">${val}</div>
+      <div class="stat-lbl">${label}</div>
+      <div class="stat-desc">${desc}</div>
+    </div>`).join("");
+
+  // Done table
+  const dt=document.getElementById("doneTable");
+  dt.innerHTML=log.map((a,i)=>{
+    const better=i>0&&a.time<log[i-1].time;
+    const arrow=i>0?`<span style="font-size:9px;color:${better?"#3fb950":"#f0883e"}">${better?"▼":"▲"}</span>`:"";
+    return `<tr>
+      <td style="color:#7d8590">${a.n}</td>
+      <td style="color:#58a6ff;font-weight:700">${a.time}s ${arrow}</td>
+      <td style="color:#f85149">${a.errors}</td>
+    </tr>`;
+  }).join("");
+
+  // Chart
+  drawChart();
+}
+
+function drawChart(){
+  const cv=document.getElementById("chartCanvas");
+  const W=Math.min(window.innerWidth-60,480);
+  cv.width=W; cv.height=220;
+  const ctx=cv.getContext("2d");
+  ctx.fillStyle="#161b22"; ctx.fillRect(0,0,W,220);
+
+  const PAD={t:16,r:40,b:32,l:36};
+  const iW=W-PAD.l-PAD.r, iH=220-PAD.t-PAD.b;
+
+  const times=log.map(a=>a.time), errsArr=log.map(a=>a.errors);
+  const maxT=Math.max(...times,1), maxE=Math.max(...errsArr,1);
+
+  // Grid
+  ctx.strokeStyle="#21262d"; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y=PAD.t+iH*(i/4);
+    ctx.beginPath();ctx.moveTo(PAD.l,y);ctx.lineTo(PAD.l+iW,y);ctx.stroke();
+  }
+
+  // Axes labels
+  ctx.fillStyle="#7d8590"; ctx.font="10px Courier New"; ctx.textAlign="right";
+  for(let i=0;i<=4;i++){
+    const val=Math.round(maxT*(1-i/4)*10)/10;
+    ctx.fillText(val,PAD.l-4,PAD.t+iH*(i/4)+4);
+  }
+  ctx.textAlign="left";
+  for(let i=0;i<=4;i++){
+    const val=Math.round(maxE*(1-i/4));
+    ctx.fillText(val,PAD.l+iW+4,PAD.t+iH*(i/4)+4);
+  }
+  // X labels
+  ctx.textAlign="center";
+  log.forEach((a,i)=>{
+    const x=PAD.l+iW*(i/(MAX-1));
+    ctx.fillText(`م${a.n}`,x,220-PAD.b+14);
+  });
+
+  // Time line
+  ctx.strokeStyle="#58a6ff"; ctx.lineWidth=2;
+  ctx.beginPath();
+  log.forEach((a,i)=>{
+    const x=PAD.l+iW*(i/(MAX-1));
+    const y=PAD.t+iH*(1-a.time/maxT);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  log.forEach((a,i)=>{
+    const x=PAD.l+iW*(i/(MAX-1)), y=PAD.t+iH*(1-a.time/maxT);
+    ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);
+    ctx.fillStyle="#58a6ff";ctx.fill();
+  });
+
+  // Errors line
+  ctx.strokeStyle="#f85149"; ctx.lineWidth=2;
+  ctx.beginPath();
+  log.forEach((a,i)=>{
+    const x=PAD.l+iW*(i/(MAX-1));
+    const y=PAD.t+iH*(1-(maxE>0?a.errors/maxE:0));
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  log.forEach((a,i)=>{
+    const x=PAD.l+iW*(i/(MAX-1)), y=PAD.t+iH*(1-(maxE>0?a.errors/maxE:0));
+    ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);
+    ctx.fillStyle="#f85149";ctx.fill();
+  });
+
+  // Legend
+  ctx.font="11px Courier New";
+  ctx.fillStyle="#58a6ff"; ctx.fillRect(PAD.l,4,12,8);
+  ctx.fillStyle="#e6edf3"; ctx.textAlign="left"; ctx.fillText("الزمن (ث)",PAD.l+16,12);
+  ctx.fillStyle="#f85149"; ctx.fillRect(PAD.l+80,4,12,8);
+  ctx.fillStyle="#e6edf3"; ctx.fillText("الأخطاء",PAD.l+96,12);
+}
+
+function resetGame(){
+  log=[]; attemptNum=1; pr=0;pc=0;errs=0;ms=0;
+  path=[{r:0,c:0}]; pathSet=new Set(["0,0"]);
+  overlayShown=false; showTable=false;
+  show("sIntro");
+}
+
+// ═══════════════════ KEYBOARD ═══════════════════
+document.addEventListener("keydown",e=>{
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) e.preventDefault();
+  move(e.key);
+});
+
+// ═══════════════════ RESIZE ═══════════════════
+window.addEventListener("resize",()=>{
+  if(document.getElementById("sPlay").style.display!=="none"){ calcCS(); draw(); }
+  if(document.getElementById("sDone").style.display!=="none") drawChart();
+});
+
+// ═══════════════════ INIT ═══════════════════
+calcCS();
+show("sIntro");
+</script>
+</body>
+</html>
